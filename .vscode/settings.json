@@ -1,0 +1,4 @@
+{
+    "java.configuration.updateBuildConfiguration": "interactive",
+    "tailwindCSS.lint.suggestCanonicalClasses": "ignore"
+}

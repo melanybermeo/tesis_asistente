@@ -1,0 +1,12 @@
+{
+  "version": "1.0.80",
+  "apkUrl": "https://petroleum-passport-verified-legislation.trycloudflare.com/public/updates/AsistenteVisual.apk",
+  "changelog": "Actualización requerida v1.0.80",
+  "updatedAt": "2026-11-30T05:56:05.156Z",
+  "mandatory": true,
+  "localModel": {
+    "modelId": "mlkit-dual-bundled-v2",
+    "version": "7.0.0",
+    "bundled": true
+  }
+}

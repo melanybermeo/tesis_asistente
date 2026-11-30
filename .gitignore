@@ -1,0 +1,27 @@
+node_modules/
+dist/
+.env
+.env.local
+/graphify-out/
+android/app/build/
+android/.gradle/
+*.log
+
+# Herramientas de compilacion portables locales (no subir a Git)
+android-tools/
+*.zip
+*.apk
+local.properties
+.gradle/
+build/
+
+
+
+# Modelos de IA pesados locales (>100MB)
+backend/public/models/*.task
+backend/public/models/*.tflite
+backend/public/models/*.bin
+backend/public/models/*.gguf
+backend/public/models/*.log
+backend/cloudflared.exe
+cloudflared.exe
