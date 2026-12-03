@@ -17,6 +17,8 @@ import { useApp } from '../context/AppContext';
 import { useToast } from '../context/ToastContext';
 import { globalVoiceEngine } from '../core/voice/VoiceEngine';
 import { registerUserAccount } from '../core/api/sosApi';
+import { useFieldDictation } from '../core/voice/useFieldDictation';
+import { formatDictatedPhone, formatDictatedText } from '../../utils/dictationFormat';
 
 type FieldKey =
   | 'nombres'
@@ -163,11 +165,49 @@ export const RegisterStep1Screen: React.FC = () => {
     showToast(error ?? SUCCESS_MESSAGES[field], error ? 'error' : 'success');
   };
 
-  // Manejador táctil para micrófonos inactivos con vibración háptica
-  const handleMicClick = (fieldName: string) => {
-    globalVoiceEngine.triggerHapticVibration(70);
-    console.log(`[Micrófono] Campo ${fieldName} pulsado (en espera de activación).`);
+  // Dictado por voz: el micrófono escucha a la persona y escribe en el campo
+  type DictableField = 'nombres' | 'apellidos' | 'telefono';
+  const dictation = useFieldDictation(showToast);
+
+  /** Guarda lo dictado y lo valida como al salir del campo (toast válido / error). */
+  const applyDictated = (field: DictableField, text: string) => {
+    let value: string;
+    let error: string | null;
+    if (field === 'telefono') {
+      value = formatDictatedPhone(text);
+      error = validatePhone(value).error;
+      setTelefono(value);
+    } else {
+      value = normalizeName(formatDictatedText(text));
+      error = validateName(value, field).error;
+      if (field === 'nombres') setNombres(value);
+      else setApellidos(value);
+    }
+    markTouched(field);
+    setFieldError(field, error);
+    showToast(error ?? SUCCESS_MESSAGES[field], error ? 'error' : 'success');
   };
+
+  const DICTATION_LABELS: Record<DictableField, string> = {
+    nombres: 'tus nombres',
+    apellidos: 'tus apellidos',
+    telefono: 'tu teléfono',
+  };
+
+  const handleMicClick = (field: DictableField) => {
+    void dictation.dictate(field, DICTATION_LABELS[field], (text) => applyDictated(field, text));
+  };
+
+  /** Clases del botón de micrófono: rojo y latiendo mientras escucha. */
+  const micState = (field: DictableField) =>
+    dictation.activeField === field
+      ? 'bg-[#D94834] text-white animate-pulse'
+      : 'bg-[#E3EFFB] text-[#2B5784] hover:bg-[#D4E6F8]';
+  const micAria = (field: DictableField, name: string) => ({
+    'aria-label':
+      dictation.activeField === field ? `Detener dictado de ${name}` : `Dictar ${name} con la voz`,
+    'aria-pressed': dictation.activeField === field,
+  });
 
   // Bloq Mayús en los campos de contraseña
   const handleCapsLock =
@@ -363,9 +403,9 @@ export const RegisterStep1Screen: React.FC = () => {
                 />
                 <button
                   type="button"
-                  onClick={() => handleMicClick('Nombres')}
-                  aria-label="Micrófono para dictar nombres"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg bg-[#E3EFFB] text-[#2B5784] flex items-center justify-center hover:bg-[#D4E6F8] active:scale-90 transition-all cursor-pointer"
+                  onClick={() => handleMicClick('nombres')}
+                  {...micAria('nombres', 'nombres')}
+                  className={`absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg ${micState('nombres')} flex items-center justify-center active:scale-90 transition-all cursor-pointer`}
                 >
                   <Mic className="w-4 h-4" />
                 </button>
@@ -399,9 +439,9 @@ export const RegisterStep1Screen: React.FC = () => {
                 />
                 <button
                   type="button"
-                  onClick={() => handleMicClick('Apellidos')}
-                  aria-label="Micrófono para dictar apellidos"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg bg-[#E3EFFB] text-[#2B5784] flex items-center justify-center hover:bg-[#D4E6F8] active:scale-90 transition-all cursor-pointer"
+                  onClick={() => handleMicClick('apellidos')}
+                  {...micAria('apellidos', 'apellidos')}
+                  className={`absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg ${micState('apellidos')} flex items-center justify-center active:scale-90 transition-all cursor-pointer`}
                 >
                   <Mic className="w-4 h-4" />
                 </button>
@@ -481,14 +521,6 @@ export const RegisterStep1Screen: React.FC = () => {
                 ))}
               </select>
 
-              <button
-                type="button"
-                onClick={() => handleMicClick('Fecha de nacimiento')}
-                aria-label="Micrófono para dictar fecha de nacimiento"
-                className="shrink-0 w-11 h-11 rounded-xl bg-[#E3EFFB] text-[#2B5784] flex items-center justify-center hover:bg-[#D4E6F8] active:scale-90 transition-all cursor-pointer"
-              >
-                <Mic className="w-5 h-5" />
-              </button>
             </div>
             {fieldError('fecha')}
           </div>
@@ -520,9 +552,9 @@ export const RegisterStep1Screen: React.FC = () => {
               />
               <button
                 type="button"
-                onClick={() => handleMicClick('Teléfono')}
-                aria-label="Micrófono para dictar teléfono"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-xl bg-[#E3EFFB] text-[#2B5784] flex items-center justify-center hover:bg-[#D4E6F8] active:scale-90 transition-all cursor-pointer"
+                onClick={() => handleMicClick('telefono')}
+                {...micAria('telefono', 'teléfono')}
+                className={`absolute right-2.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-xl ${micState('telefono')} flex items-center justify-center active:scale-90 transition-all cursor-pointer`}
               >
                 <Mic className="w-5 h-5" />
               </button>

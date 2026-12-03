@@ -17,6 +17,12 @@ import type { ContactFieldKey } from '../../utils/contactValidator';
 import { useContactForm } from '../components/contactForm/useContactForm';
 import { ContactFieldFeedback } from '../components/contactForm/ContactFieldFeedback';
 import { olvidarClaveRegistro, registrarBackend } from '../core/backend/sesionBackend';
+import { useFieldDictation } from '../core/voice/useFieldDictation';
+import {
+  formatDictatedEmail,
+  formatDictatedPhone,
+  formatDictatedText,
+} from '../../utils/dictationFormat';
 
 // Estilos compartidos (mismos colores y forma que antes)
 const inputBase =
@@ -97,10 +103,34 @@ export const RegisterStep2EmergencyScreen: React.FC = () => {
     setAddedThisSession((prev) => [...prev, { phone: data.phone, email: data.email }]);
   };
 
-  // Manejador táctil para micrófonos inactivos con vibración háptica
-  const handleMicClick = (fieldName: string) => {
-    globalVoiceEngine.triggerHapticVibration(70);
-    console.log(`[Micrófono] Campo ${fieldName} pulsado (en espera de activación).`);
+  // Dictado por voz: el micrófono de cada campo escucha y escribe lo que dice la persona
+  const dictation = useFieldDictation(showToast);
+  const DICTATION: Record<ContactFieldKey, { label: string; format: (t: string) => string }> = {
+    contactName: { label: 'el nombre del contacto', format: formatDictatedText },
+    relationship: { label: 'el parentesco', format: formatDictatedText },
+    phone: { label: 'el teléfono', format: formatDictatedPhone },
+    email: { label: 'el correo', format: formatDictatedEmail },
+  };
+  const handleMicClick = (field: ContactFieldKey) => {
+    const { label, format } = DICTATION[field];
+    void dictation.dictate(field, label, (text) => form.setDictatedValue(field, format(text)));
+  };
+
+  const micButton = (field: ContactFieldKey, ariaName: string) => {
+    const listening = dictation.activeField === field;
+    return (
+      <button
+        type="button"
+        onClick={() => handleMicClick(field)}
+        aria-label={listening ? `Detener dictado de ${ariaName}` : `Dictar ${ariaName} con la voz`}
+        aria-pressed={listening}
+        className={`absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-xl flex items-center justify-center active:scale-95 transition-all cursor-pointer touch-target ${
+          listening ? 'bg-[#D94834] text-white animate-pulse' : 'bg-[#E8F0F8] text-[#2B5784]'
+        }`}
+      >
+        <Mic className="w-5 h-5" />
+      </button>
+    );
   };
 
   const handleCreateAccount = async (e: React.FormEvent) => {
@@ -230,14 +260,7 @@ export const RegisterStep2EmergencyScreen: React.FC = () => {
                 className={`${inputBase} ${border('contactName')}`}
                 autoComplete="off"
               />
-              <button
-                type="button"
-                onClick={() => handleMicClick('Nombre del contacto')}
-                aria-label="Micrófono de nombre de contacto"
-                className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-[#E8F0F8] flex items-center justify-center text-[#2B5784] active:scale-95 transition-all cursor-pointer touch-target"
-              >
-                <Mic className="w-5 h-5" />
-              </button>
+              {micButton('contactName', 'nombre del contacto')}
             </div>
             <ContactFieldFeedback form={form} field="contactName" />
           </div>
@@ -260,14 +283,7 @@ export const RegisterStep2EmergencyScreen: React.FC = () => {
                 className={`${inputBase} ${border('relationship')}`}
                 autoComplete="off"
               />
-              <button
-                type="button"
-                onClick={() => handleMicClick('Parentesco')}
-                aria-label="Micrófono de parentesco"
-                className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-[#E8F0F8] flex items-center justify-center text-[#2B5784] active:scale-95 transition-all cursor-pointer touch-target"
-              >
-                <Mic className="w-5 h-5" />
-              </button>
+              {micButton('relationship', 'parentesco')}
             </div>
             <ContactFieldFeedback form={form} field="relationship" />
           </div>
@@ -293,14 +309,7 @@ export const RegisterStep2EmergencyScreen: React.FC = () => {
                 maxLength={PHONE_MAX_DIGITS}
                 autoComplete="off"
               />
-              <button
-                type="button"
-                onClick={() => handleMicClick('Teléfono')}
-                aria-label="Micrófono de teléfono"
-                className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-[#E8F0F8] flex items-center justify-center text-[#2B5784] active:scale-95 transition-all cursor-pointer touch-target"
-              >
-                <Mic className="w-5 h-5" />
-              </button>
+              {micButton('phone', 'teléfono')}
             </div>
             <ContactFieldFeedback form={form} field="phone" />
           </div>
@@ -323,14 +332,7 @@ export const RegisterStep2EmergencyScreen: React.FC = () => {
                 className={`${inputBase} ${border('email')}`}
                 autoComplete="off"
               />
-              <button
-                type="button"
-                onClick={() => handleMicClick('Correo')}
-                aria-label="Micrófono de correo"
-                className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-[#E8F0F8] flex items-center justify-center text-[#2B5784] active:scale-95 transition-all cursor-pointer touch-target"
-              >
-                <Mic className="w-5 h-5" />
-              </button>
+              {micButton('email', 'correo')}
             </div>
             <ContactFieldFeedback form={form} field="email" />
           </div>

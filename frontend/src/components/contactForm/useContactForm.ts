@@ -83,6 +83,18 @@ export function useContactForm({ initialValues, getContext, showToast }: UseCont
     showToast(error ?? SUCCESS_MESSAGES[field], error ? 'error' : 'success');
   };
 
+  /** Valor que llega por dictado de voz: lo guarda, lo limpia y lo valida como al salir del campo. */
+  const setDictatedValue = (field: ContactFieldKey, raw: string) => {
+    let value = field === 'phone' ? sanitizePhone(raw) : raw;
+    if (field === 'contactName') value = normalizeName(value);
+    if (field === 'relationship') value = validateRelationship(value).value ?? value;
+    setValue(field, value);
+    setTouched((prev) => (prev[field] ? prev : { ...prev, [field]: true }));
+    const error = getError(field, value);
+    setFieldError(field, error);
+    showToast(error ?? SUCCESS_MESSAGES[field], error ? 'error' : 'success');
+  };
+
   /** Revisa en el orden de la pantalla; muestra el primer error, le pone el foco y devuelve false. */
   const validateAll = (): boolean => {
     for (const field of CONTACT_FIELD_ORDER) {
@@ -127,6 +139,7 @@ export function useContactForm({ initialValues, getContext, showToast }: UseCont
     values,
     errors,
     inputProps,
+    setDictatedValue,
     validateAll,
     getCleanData,
     reset,
