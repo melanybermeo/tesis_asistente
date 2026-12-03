@@ -18,7 +18,12 @@ import { useToast } from '../context/ToastContext';
 import { globalVoiceEngine } from '../core/voice/VoiceEngine';
 import { registerUserAccount } from '../core/api/sosApi';
 import { useFieldDictation } from '../core/voice/useFieldDictation';
-import { formatDictatedPhone, formatDictatedText } from '../../utils/dictationFormat';
+import {
+  describeBirthDate,
+  formatDictatedPhone,
+  formatDictatedText,
+  parseDictatedBirthDate,
+} from '../../utils/dictationFormat';
 
 type FieldKey =
   | 'nombres'
@@ -166,11 +171,12 @@ export const RegisterStep1Screen: React.FC = () => {
   };
 
   // Dictado por voz: el micrófono escucha a la persona y escribe en el campo
-  type DictableField = 'nombres' | 'apellidos' | 'telefono';
+  type DictableField = 'nombres' | 'apellidos' | 'telefono' | 'fecha';
   const dictation = useFieldDictation(showToast);
 
   /** Guarda lo dictado y lo valida como al salir del campo (toast válido / error). */
   const applyDictated = (field: DictableField, text: string) => {
+    if (field === 'fecha') return applyDictatedDate(text);
     let value: string;
     let error: string | null;
     if (field === 'telefono') {
@@ -188,10 +194,40 @@ export const RegisterStep1Screen: React.FC = () => {
     showToast(error ?? SUCCESS_MESSAGES[field], error ? 'error' : 'success');
   };
 
+  /** Fecha dictada: llena día, mes y año, y dice en voz alta lo que entendió. */
+  const applyDictatedDate = (text: string) => {
+    const parts = parseDictatedBirthDate(text);
+    markTouched('fecha');
+    if (!parts.day && !parts.month && !parts.year) {
+      setFieldError('fecha', 'No entendí la fecha');
+      showToast(
+        'No entendí la fecha. Di por ejemplo: quince de marzo de mil novecientos noventa',
+        'error'
+      );
+      return;
+    }
+    if (parts.day) setBirthDay(parts.day);
+    if (parts.month) setBirthMonth(parts.month);
+    if (parts.year) setBirthYear(parts.year);
+
+    const entendido = describeBirthDate(parts);
+    const error = validateBirthDate({
+      day: parts.day ?? birthDay,
+      month: parts.month ?? birthMonth,
+      year: parts.year ?? birthYear,
+    }).error;
+    setFieldError('fecha', error);
+    showToast(
+      error ? `Entendí ${entendido}. ${error}` : `Fecha de nacimiento: ${entendido}`,
+      error ? 'error' : 'success'
+    );
+  };
+
   const DICTATION_LABELS: Record<DictableField, string> = {
     nombres: 'tus nombres',
     apellidos: 'tus apellidos',
     telefono: 'tu teléfono',
+    fecha: 'tu fecha de nacimiento. Por ejemplo: quince de marzo de mil novecientos noventa',
   };
 
   const handleMicClick = (field: DictableField) => {
@@ -521,6 +557,14 @@ export const RegisterStep1Screen: React.FC = () => {
                 ))}
               </select>
 
+              <button
+                type="button"
+                onClick={() => handleMicClick('fecha')}
+                {...micAria('fecha', 'fecha de nacimiento')}
+                className={`shrink-0 w-11 h-11 rounded-xl ${micState('fecha')} flex items-center justify-center active:scale-90 transition-all cursor-pointer`}
+              >
+                <Mic className="w-5 h-5" />
+              </button>
             </div>
             {fieldError('fecha')}
           </div>
